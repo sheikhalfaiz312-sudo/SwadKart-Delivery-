@@ -3,40 +3,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SwadKart Rider - डिलीवरी ऐप</title>
+  <title>SwadKart Rider</title>
   <style>
     *{box-sizing:border-box;font-family:sans-serif}body{margin:0;background:#f1f2f6;padding-bottom:40px}
     header{background:#2ed573;color:#fff;padding:15px;text-align:center}
     .container{padding:14px;max-width:550px;margin:auto}
-    .box{background:#fff;padding:16px;border-radius:12px;margin-bottom:14px;box-shadow:0 2px 5px rgba(0,0,0,.08)}
-    input{width:100%;padding:10px;margin:7px 0;border:1px solid #ced6e0;border-radius:8px}
-    .btn{width:100%;padding:12px;border:none;border-radius:8px;background:#2ed573;color:#fff;font-weight:bold;cursor:pointer}
-    .task-card{background:#fff;padding:14px;border-radius:12px;margin-bottom:12px;border-left:5px solid #2ed573;box-shadow:0 2px 5px rgba(0,0,0,.06)}
-    .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;text-align:center}
-    .s-box{background:#fff;padding:10px;border-radius:10px}
-    .gps-bar{background:#eccc68;color:#2f3542;padding:6px;text-align:center;font-size:12px;font-weight:bold;display:none}
+    .box{background:#fff;padding:16px;border-radius:12px;margin-bottom:14px}
+    input{width:100%;padding:10px;margin:7px 0;border:1px solid #ccc;border-radius:8px}
+    .btn{width:100%;padding:12px;border:none;border-radius:8px;background:#2ed573;color:#fff;font-weight:bold}
+    .task-card{background:#fff;padding:14px;border-radius:12px;margin-bottom:12px;border-left:5px solid #2ed573}
+    .gps-bar{background:#eccc68;padding:6px;text-align:center;font-size:12px;font-weight:bold;display:none}
   </style>
 </head>
 <body>
-<header>
-  <h2 style="margin:0">🛵 SwadKart Delivery</h2>
-  <small id="riderSub">⚡ सुपर-फास्ट राइडर डैशबोर्ड</small>
-</header>
-<div id="gpsStatus" class="gps-bar">📡 लाइव GPS लोकेशन चालू हो रही है...</div>
+<header><h2 style="margin:0">🛵 SwadKart Delivery</h2><small id="riderSub">राइडर डैशबोर्ड</small></header>
+<div id="gpsStatus" class="gps-bar">📡 GPS चालू हो रहा है...</div>
 <div class="container">
   <div id="loginBox" class="box">
     <h3 style="margin-top:0">🔐 राइडर लॉगिन</h3>
-    <input id="rPhone" type="tel" placeholder="रजिस्टर्ड मोबाइल नंबर">
+    <input id="rPhone" type="tel" placeholder="मोबाइल नंबर">
     <input id="rPass" type="password" placeholder="पासवर्ड">
-    <button class="btn" id="lBtn" onclick="riderLogin()">ड्यूटी शुरू करें</button>
+    <button class="btn" onclick="riderLogin()">ड्यूटी शुरू करें</button>
   </div>
-  <div id="tasksArea" style="display:none">
-    <div class="stats">
-      <div class="s-box"><h3 id="dCount" style="margin:0;color:#2ed573">0</h3><small>आज की डिलीवरी</small></div>
-      <div class="s-box"><h3 id="dCash" style="margin:0;color:#ff4757">₹0</h3><small>कुल कैश पास में</small></div>
-    </div>
-    <div id="tasksBox"></div>
-  </div>
+  <div id="tasksBox" style="display:none"></div>
 </div>
 <script>
 const dbId = "swadkart-3ba69-default-rtdb";
@@ -53,87 +42,42 @@ async function api(p, m='GET', b=null) {
 async function riderLogin() {
   const phone = document.getElementById('rPhone').value.trim();
   const pass = document.getElementById('rPass').value.trim();
-  if(!phone || !pass) return alert('मोबाइल नंबर और पासवर्ड डालें!');
-  const btn = document.getElementById('lBtn'); btn.innerText = 'चेक हो रहा है...';
   const data = await api('riders');
-  btn.innerText = 'ड्यूटी शुरू करें';
-  const list = data ? Object.values(data) : [];
-  const found = list.find(r => String(r.phone).trim() === phone && String(r.pass).trim() === pass);
-  if(!found) return alert('❌ गलत नंबर या पासवर्ड! Admin से संपर्क करें।');
+  const found = (data ? Object.values(data) : []).find(r => String(r.phone).trim() === phone && String(r.pass).trim() === pass);
+  if(!found) return alert('❌ गलत नंबर या पासवर्ड!');
   rider = found;
   document.getElementById('loginBox').style.display = 'none';
-  document.getElementById('tasksArea').style.display = 'block';
+  document.getElementById('tasksBox').style.display = 'block';
   document.getElementById('gpsStatus').style.display = 'block';
   document.getElementById('riderSub').innerText = '🛵 राइडर: ' + rider.name;
-  startGPS();
-  loadTasks();
-  setInterval(loadTasks, 8000);
+  startGPS(); loadTasks();
 }
 
 function startGPS() {
-  if(!navigator.geolocation) {
-    document.getElementById('gpsStatus').innerText = '❌ फोन में GPS सपोर्ट नहीं है';
-    return;
-  }
   const sendLoc = () => {
     navigator.geolocation.getCurrentPosition(pos => {
       const t = new Date().toLocaleTimeString('hi-IN');
-      api('riderLocations/' + rider.phone, 'PUT', {
-        name: rider.name, lat: pos.coords.latitude, lng: pos.coords.longitude, updated: t
-      });
+      api('riderLocations/' + rider.name.trim(), 'PUT', { lat: pos.coords.latitude, lng: pos.coords.longitude, updated: t });
       document.getElementById('gpsStatus').innerText = '🟢 लाइव GPS लोकेशन जा रही है (' + t + ')';
-    }, () => {
-      document.getElementById('gpsStatus').innerText = '⚠️ कृपया फोन की Location (GPS) परमिशन Allow करें!';
-    }, { enableHighAccuracy: true });
+    }, () => { document.getElementById('gpsStatus').innerText = '⚠️ कृपया फोन की Location (GPS) Allow करें!'; });
   };
-  sendLoc();
-  setInterval(sendLoc, 10000);
+  sendLoc(); setInterval(sendLoc, 8000);
 }
 
 async function loadTasks() {
   const data = await api('orders');
   const box = document.getElementById('tasksBox'); box.innerHTML = '';
-  if(!data) { box.innerHTML = '<div class="box">अभी कोई डिलीवरी नहीं है।</div>'; return; }
-  let done = 0, cash = 0, activeCount = 0;
+  if(!data) return;
   Object.keys(data).reverse().forEach(id => {
     const o = data[id];
-    if(o.deliveryBoy === rider.name && o.status === 'Delivered') {
-      done++; cash += Number(o.totalAmount || 0);
-    }
     if(o.deliveryBoy !== rider.name && o.status !== 'Ready for Pickup') return;
-    activeCount++;
-    const kitchens = [...new Set((o.items||[]).map(i=>i.kitchen))].join(', ');
-    const items = (o.items||[]).map(i=>`${i.name} (x1)`).join(', ');
-    const mapUrl = `https://google.com{encodeURIComponent(o.address)}`;
-    box.innerHTML += `
-      <div class="task-card">
-        <div style="display:flex;justify-content:space-between">
-          <b>🏨 पिकअप: ${kitchens}</b>
-          <span style="background:#ffeaa7;padding:2px 8px;border-radius:4px;font-size:12px">${o.status}</span>
-        </div>
-        <p style="margin:6px 0;font-size:13px">🍲 ${items}</p>
-        <p style="margin:4px 0">👤 कस्टमर: <b>${o.customerName}</b></p>
-        <p style="margin:4px 0;font-size:13px">📍 पता: ${o.address}</p>
-        <p style="margin:6px 0;font-weight:bold;color:#ff4757">💵 कैश लेना है: ₹${o.totalAmount}</p>
-        <div style="display:flex;gap:6px;margin-top:10px">
-          <a href="tel:${o.customerPhone}" style="flex:1;text-align:center;padding:10px;background:#1e90ff;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;font-size:13px">📞 कॉल</a>
-          <a href="${mapUrl}" target="_blank" style="flex:1;text-align:center;padding:10px;background:#ffa502;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;font-size:13px">🗺️ मैप</a>
-          ${o.status !== 'Delivered' ? `<button onclick="complete('${id}')" style="flex:2;padding:10px;background:#2ed573;color:#fff;border:none;border-radius:8px;font-weight:bold;font-size:13px">✅ डिलीवर हुआ</button>` : '<span style="color:#2ed573;font-weight:bold;padding:8px">✔ पूरा</span>'}
-        </div>
-      </div>
-    `;
+    box.innerHTML += `<div class="task-card"><b>👤 ${o.customerName}</b> [${o.status}]<p>📍 ${o.address}</p><p>💵 ₹${o.totalAmount}</p>
+    <a href="tel:${o.customerPhone}" style="background:#1e90ff;color:#fff;padding:8px 12px;text-decoration:none;border-radius:6px">📞 कॉल</a>
+    ${o.status!=='Delivered'?`<button onclick="done('${id}')" style="background:#2ed573;color:#fff;border:none;padding:8px 12px;border-radius:6px">✅ डिलीवर हुआ</button>`:''}</div>`;
   });
-  document.getElementById('dCount').innerText = done;
-  document.getElementById('dCash').innerText = '₹' + cash;
-  if(activeCount === 0) box.innerHTML = '<div class="box">अभी आपके लिए कोई नया ऑर्डर नहीं है।</div>';
 }
-
-async function complete(id) {
-  if(confirm('क्या आपने खाना दे दिया और कैश ले लिया है?')) {
-    await api('orders/' + id, 'PATCH', { status: 'Delivered', deliveryBoy: rider.name });
-    loadTasks();
-  }
-}
+async function done(id) { await api('orders/'+id, 'PATCH', {status:'Delivered'}); loadTasks(); }
 </script>
 </body>
 </html>
+
