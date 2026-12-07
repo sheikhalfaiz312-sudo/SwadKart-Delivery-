@@ -50,7 +50,7 @@ async function riderLogin() {
   document.getElementById('tasksBox').style.display = 'block';
   document.getElementById('gpsStatus').style.display = 'block';
   document.getElementById('riderSub').innerText = '🛵 राइडर: ' + rider.name;
-  startGPS(); loadTasks();
+  startGPS(); loadTasks(); setInterval(loadTasks, 8000);
 }
 
 function startGPS() {
@@ -71,13 +71,18 @@ async function loadTasks() {
   Object.keys(data).reverse().forEach(id => {
     const o = data[id];
     if(o.deliveryBoy !== rider.name && o.status !== 'Ready for Pickup') return;
+    const cMap = (o.custLat && o.custLng)
+      ? `https://google.com{o.custLat},${o.custLng}`
+      : `https://google.com{encodeURIComponent(o.address)}`;
     box.innerHTML += `<div class="task-card"><b>👤 ${o.customerName}</b> [${o.status}]<p>📍 ${o.address}</p><p>💵 ₹${o.totalAmount}</p>
-    <a href="tel:${o.customerPhone}" style="background:#1e90ff;color:#fff;padding:8px 12px;text-decoration:none;border-radius:6px">📞 कॉल</a>
-    ${o.status!=='Delivered'?`<button onclick="done('${id}')" style="background:#2ed573;color:#fff;border:none;padding:8px 12px;border-radius:6px">✅ डिलीवर हुआ</button>`:''}</div>`;
+    <div style="display:flex;gap:6px;margin-top:8px">
+      <a href="tel:${o.customerPhone}" style="flex:1;text-align:center;background:#1e90ff;color:#fff;padding:10px;text-decoration:none;border-radius:6px;font-weight:bold">📞 कॉल</a>
+      <a href="${cMap}" target="_blank" style="flex:1;text-align:center;background:#ffa502;color:#fff;padding:10px;text-decoration:none;border-radius:6px;font-weight:bold">🗺️ कस्टमर मैप</a>
+      ${o.status!=='Delivered'?`<button onclick="done('${id}')" style="flex:1;background:#2ed573;color:#fff;border:none;padding:10px;border-radius:6px;font-weight:bold">✅ डिलीवर</button>`:''}
+    </div></div>`;
   });
 }
 async function done(id) { await api('orders/'+id, 'PATCH', {status:'Delivered'}); loadTasks(); }
 </script>
 </body>
 </html>
-
